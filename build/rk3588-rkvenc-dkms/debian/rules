@@ -1,0 +1,20 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/pkg-info.mk
+
+target_dir = debian/rk3588-rkvenc-dkms/usr/src/rk3588-rkvenc-$(DEB_VERSION_UPSTREAM)
+
+%:
+	dh $@
+
+# The package ships reviewed sources. DKMS compiles for the installed kernel.
+override_dh_auto_clean override_dh_auto_configure override_dh_auto_test:
+
+override_dh_auto_build:
+	sha256sum --strict --check debian/upstream.sha256
+
+override_dh_auto_install:
+	install -d $(target_dir)
+	awk '{ print $$2 }' debian/upstream.sha256 | xargs install -m 0644 -t $(target_dir)
+
+override_dh_dkms:
+	dh_dkms -V $(DEB_VERSION_UPSTREAM)

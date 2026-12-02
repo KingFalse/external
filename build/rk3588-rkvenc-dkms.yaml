@@ -1,0 +1,11 @@
+name: rk3588-rkvenc-dkms
+method: build
+upstream:
+  url: https://github.com/simonswine/rockchip-rk3588-rkvenc
+  ref: main
+  version: 0.1.0
+releases: [trixie]
+architectures: [arm64]
+repositories: [beta]
+target: utils
+install: [rk3588-rkvenc-dkms]
