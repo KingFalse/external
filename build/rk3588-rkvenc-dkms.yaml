@@ -4,7 +4,8 @@ upstream:
   url: https://github.com/simonswine/rockchip-rk3588-rkvenc
   ref: main
   version: 0.1.0
-releases: [trixie]
+revision: 2
+releases: [trixie, forky]
 architectures: [arm64]
 repositories: [beta]
 target: utils
