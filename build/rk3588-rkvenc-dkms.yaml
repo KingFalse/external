@@ -5,7 +5,7 @@ upstream:
   ref: main
   version: 0.1.0
 revision: 2
-releases: [trixie, forky]
+releases: [trixie, forky, resolute]
 architectures: [arm64]
 repositories: [beta]
 target: utils
