@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+state=/run/rk3588-vepu580-mpp-tools.removing
+case "$1" in
+    remove|purge|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+        if [ -d "$state" ] && ! systemd-detect-virt --quiet --chroot; then
+            rmdir "$state"
+            if [ -S /run/udev/control ]; then
+                udevadm control --reload
+                (
+                    set --
+                    for device in /sys/class/mpp_class/mpp_service /sys/class/dma_heap/default_cma_region /sys/class/dma_heap/system; do
+                        if [ -e "$device" ]; then set -- "$@" "$device"; fi
+                    done
+                    if [ "$#" -gt 0 ]; then udevadm trigger --settle --action=change "$@"; fi
+                )
+            fi
+        fi
+        ;;
+esac
+#DEBHELPER#

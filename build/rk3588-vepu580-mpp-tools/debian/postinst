@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+case "$1" in
+    configure|abort-upgrade|abort-remove|abort-deconfigure) /usr/lib/udev/rk3588-vepu580-udev-check --activate ;;
+esac
+#DEBHELPER#

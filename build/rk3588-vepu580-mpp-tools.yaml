@@ -1,0 +1,12 @@
+name: rk3588-vepu580-mpp-tools
+method: build
+upstream:
+  url: https://github.com/rockchip-linux/mpp
+  # Update the commit check in debian/rules after testing a new upstream revision.
+  ref: develop
+  version: 1.5.0
+releases: [trixie, forky, resolute]
+architectures: [arm64]
+repositories: [beta]
+target: utils
+install: [rk3588-vepu580-mpp-tools]

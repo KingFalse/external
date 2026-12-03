@@ -1,0 +1,3 @@
+#!/bin/sh
+export mpp_vepu580_cma=1
+exec @PRIVATE_DIR@/mpi_enc_test "$@"

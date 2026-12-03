@@ -1,0 +1,2 @@
+debian/70-rk3588-vepu580-mpp.rules usr/lib/udev/rules.d/
+debian/rk3588-vepu580-udev-check usr/lib/udev/

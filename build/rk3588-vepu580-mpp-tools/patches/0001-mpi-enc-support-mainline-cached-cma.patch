@@ -1,0 +1,133 @@
+From cc47f33985baba6714c8ce25b802470655b6c656 Mon Sep 17 00:00:00 2001
+From: KingFalse <26541059+KingFalse@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 13:55:38 +0100
+Subject: [PATCH] mpi_enc_test: support the mainline cached CMA heap on request
+
+Use a contiguous cached pool when mpp_vepu580_cma is enabled. Keep the default CMA heap separate from vendor fallback and DMA32 requests.
+
+Signed-off-by: KingFalse <26541059+KingFalse@users.noreply.github.com>
+---
+ osal/allocator/allocator_dma_heap.c | 28 +++++++++++++++++++++-------
+ test/mpi_enc_test.c                 |  8 +++++++-
+ 2 files changed, 28 insertions(+), 8 deletions(-)
+
+diff --git a/osal/allocator/allocator_dma_heap.c b/osal/allocator/allocator_dma_heap.c
+index b08cc7c..677eca8 100644
+--- a/osal/allocator/allocator_dma_heap.c
++++ b/osal/allocator/allocator_dma_heap.c
+@@ -99,7 +99,7 @@ static MPP_RET try_flip_flag(RK_U32 orig, RK_U32 flag)
+         used = (RK_U32)(orig | flag);
+ 
+     src = &heap_infos[used];
+-    if (src->fd > 0) {
++    if (src->fd >= 0) {
+         /* found valid heap use it */
+         dst->fd = mpp_dup(src->fd);
+         dst->flags = src->flags;
+@@ -108,7 +108,7 @@ static MPP_RET try_flip_flag(RK_U32 orig, RK_U32 flag)
+                          orig, dst->name, used, src->name);
+     }
+ 
+-    return dst->fd > 0 ? MPP_OK : MPP_NOK;
++    return dst->fd >= 0 ? MPP_OK : MPP_NOK;
+ }
+ 
+ __attribute__ ((constructor))
+@@ -124,11 +124,11 @@ void dma_heap_init(void)
+     for (i = 0; i < MPP_ARRAY_ELEMS(heap_infos); i++) {
+         info = &heap_infos[i];
+ 
+-        if (info->fd > 0)
++        if (info->fd >= 0)
+             continue;
+ 
+         info->fd = try_open_path(info->name);
+-        if (info->fd <= 0)
++        if (info->fd < 0)
+             all_success = 0;
+     }
+ 
+@@ -137,7 +137,7 @@ void dma_heap_init(void)
+         for (i = 0; i < MPP_ARRAY_ELEMS(heap_infos); i++) {
+             info = &heap_infos[i];
+ 
+-            if (info->fd > 0)
++            if (info->fd >= 0)
+                 continue;
+ 
+             /* if original heap failed then try revert cacheable flag */
+@@ -155,6 +155,20 @@ void dma_heap_init(void)
+             dma_heap_dbg_chk("dma-heap type %x - %s remap failed\n", i, info->name);
+         }
+     }
++
++    /* Add the mainline heap after resolving the vendor heap aliases. This
++     * cached heap can satisfy a CMA request, but does not guarantee DMA32.
++     */
++    info = &heap_infos[MPP_ALLOC_FLAG_CMA | MPP_ALLOC_FLAG_CACHABLE];
++    if (info->fd < 0) {
++        RK_U32 use_mainline_cma = 0;
++
++        mpp_env_get_u32("mpp_vepu580_cma", &use_mainline_cma, 0);
++        if (use_mainline_cma) {
++            info->fd = try_open_path("default_cma_region");
++            info->flags = MPP_ALLOC_FLAG_CMA | MPP_ALLOC_FLAG_CACHABLE;
++        }
++    }
+ }
+ 
+ __attribute__ ((destructor))
+@@ -165,7 +179,7 @@ void dma_heap_deinit(void)
+     for (i = 0; i < MPP_ARRAY_ELEMS(heap_infos); i++) {
+         DmaHeapInfo *info = &heap_infos[i];
+ 
+-        if (info->fd > 0) {
++        if (info->fd >= 0) {
+             close(info->fd);
+             info->fd = -1;
+         }
+@@ -212,7 +226,7 @@ static MPP_RET os_allocator_dma_heap_open(void **ctx, size_t alignment, MppAlloc
+     *ctx = NULL;
+ 
+     info = &heap_infos[flags];
+-    if (info->fd <= 0) {
++    if (info->fd < 0) {
+         mpp_err_f("open dma heap type %x %s failed!\n", type, info->name);
+         return MPP_ERR_UNKNOW;
+     }
+diff --git a/test/mpi_enc_test.c b/test/mpi_enc_test.c
+index 7baf1e5..9ddddc7 100644
+--- a/test/mpi_enc_test.c
++++ b/test/mpi_enc_test.c
+@@ -14,6 +14,7 @@
+ #include "mpp_enc_ref.h"
+ 
+ #include "mpp_mem.h"
++#include "mpp_env.h"
+ #include "mpp_time.h"
+ #include "mpp_debug.h"
+ #include "mpp_common.h"
+@@ -545,6 +546,8 @@ void *enc_test(void *arg)
+     RK_S64 t_s = 0;
+     RK_S64 t_e = 0;
+     size_t mdinfo_size;
++    RK_U32 use_mainline_cma = 0;
++    RK_U32 buf_flags = MPP_BUFFER_FLAGS_CACHABLE;
+ 
+     mpp_log_q(quiet, "%s start\n", info->name);
+ 
+@@ -564,7 +567,10 @@ void *enc_test(void *arg)
+         info->meta_data.ud_buf_size = 64;
+     }
+ 
+-    ret = mpp_buffer_group_get_internal(&p->buf_grp, MPP_BUFFER_TYPE_DRM | MPP_BUFFER_FLAGS_CACHABLE);
++    mpp_env_get_u32("mpp_vepu580_cma", &use_mainline_cma, 0);
++    if (use_mainline_cma)
++        buf_flags |= MPP_BUFFER_FLAGS_CONTIG;
++    ret = mpp_buffer_group_get_internal(&p->buf_grp, MPP_BUFFER_TYPE_DRM | buf_flags);
+     if (ret) {
+         mpp_err_f("failed to get mpp buffer group ret %d\n", ret);
+         goto MPP_TEST_OUT;
+-- 
+2.47.3
+

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+case "$1" in
+    remove|deconfigure|upgrade) /usr/lib/udev/rk3588-vepu580-udev-check --withdraw ;;
+esac
+#DEBHELPER#

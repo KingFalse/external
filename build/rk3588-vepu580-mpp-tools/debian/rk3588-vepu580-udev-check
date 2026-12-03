@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+
+board_dt=/sys/firmware/devicetree/base
+state=/run/rk3588-vepu580-mpp-tools.removing
+supported() {
+    grep -Esqx '(6[.]18[.][0-9]+-current|7[.]3[.][0-9]+-edge)-rockchip64' /proc/sys/kernel/osrelease &&
+        grep -Fsxzq 'xunlong,orangepi-5-ultra' "$board_dt/compatible" &&
+        grep -Fsxzq 'rockchip,mpp-service' "$board_dt/mpp-srv/compatible" &&
+        grep -Fsxzq 'rockchip,rkv-encoder-v2-core' "$board_dt/rkvenc-core@fdbd0000/compatible" &&
+        grep -Fsxzq 'okay' "$board_dt/rkvenc-core@fdbd0000/status"
+}
+
+case "${1:-}" in
+    --activate|--withdraw)
+        if systemd-detect-virt --quiet --chroot; then exit 0; fi
+        if [ "$1" = --activate ] && [ -d "$state" ]; then rmdir "$state"; fi
+        [ -S /run/udev/control ] || exit 0
+        supported || exit 0
+        if [ "$1" = --withdraw ]; then
+            mkdir -p -m 0700 "$state"
+        fi
+        udevadm control --reload
+        set --
+        for device in /sys/class/mpp_class/mpp_service /sys/class/dma_heap/default_cma_region /sys/class/dma_heap/system; do
+            if [ -e "$device" ]; then set -- "$@" "$device"; fi
+        done
+        if [ "$#" -gt 0 ]; then udevadm trigger --settle --action=change "$@"; fi
+        exit 0
+        ;;
+    /dev/mpp_service|/dev/dma_heap/default_cma_region|/dev/dma_heap/system) ;;
+    *) exit 1 ;;
+esac
+
+node=$1
+saved=${2:-}
+supported || exit 1
+[ -c "$node" ] && [ ! -L "$node" ] || exit 1
+now=$(stat -c '%d:%i:%u:%g:%a' -- "$node")
+# Keep the attributes from the first event for this particular device inode.
+instance=${now%:*:*:*}
+case "$saved" in "$instance":*) ;; *) saved=$now ;; esac
+group=video
+mode=0660
+if [ -d "$state" ]; then
+    IFS=: read -r dev ino uid oldgroup oldmode <<VALUE
+$saved
+VALUE
+    video=$(getent group video | cut -d: -f3)
+    [ -n "$video" ] && [ "$now" = "$instance:$uid:$video:660" ] || exit 1
+    case "$oldgroup:$oldmode" in *[!0-9:]*|:*|*:) exit 1 ;; esac
+    group=$oldgroup
+    mode=$oldmode
+fi
+printf 'RK3588_VEPU580_BASE=%s\n.RK3588_VEPU580_GROUP=%s\n.RK3588_VEPU580_MODE=%s\n' "$saved" "$group" "$mode"

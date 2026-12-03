@@ -1,0 +1,15 @@
+Orange Pi 5 Ultra hardware encoding
+===================================
+
+Install the headers for the kernel you boot. Enable
+`orangepi-5-ultra-rkvenc-dual` in the existing `overlays` list in
+`/boot/armbianEnv.txt`. Reboot after changing the device tree.
+
+Use a login session in the video group. Run these commands from a writable
+directory to encode 90 frames of the built-in 1080p test pattern:
+
+    rk3588-vepu580-enc-test -w 1920 -h 1080 -f 0 -fps 30 -t 7 -n 90 -o test.h264
+    rk3588-vepu580-enc-test -w 1920 -h 1080 -f 0 -fps 30 -t 16777220 -n 90 -o test.h265
+
+The command loads its own MPP library. Its contiguous cached buffers can use
+the mainline CMA heap when the matching vendor heap is unavailable.

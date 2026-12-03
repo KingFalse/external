@@ -1,0 +1,16 @@
+Source: rk3588-vepu580-mpp-tools
+Section: video
+Priority: optional
+Maintainer: KingFalse <26541059+KingFalse@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cmake, pkgconf
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/rockchip-linux/mpp
+
+Package: rk3588-vepu580-mpp-tools
+Architecture: arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, rk3588-rkvenc-dkms, udev
+Description: RK3588 VEPU580 MPP encoder tool for Orange Pi 5 Ultra
+ Test H.264 and HEVC encoding with the external rkvenc driver.
+ The rk3588-vepu580-enc-test command uses a private Rockchip MPP library
+ with support for the mainline cached CMA heap.

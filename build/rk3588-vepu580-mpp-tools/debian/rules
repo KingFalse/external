@@ -1,0 +1,41 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/pkg-info.mk
+
+package := rk3588-vepu580-mpp-tools
+builddir := obj-$(DEB_HOST_GNU_TYPE)
+private_dir := /usr/lib/$(DEB_HOST_MULTIARCH)/$(package)
+dest := debian/$(package)
+soname := librk3588_vepu580_mpp.so.1
+
+%:
+	dh $@ --buildsystem=cmake --builddirectory=$(builddir)
+
+override_dh_auto_configure:
+	# The beta package follows the tested driver/userspace combination.
+	test "$(lastword $(subst ., ,$(DEB_VERSION_UPSTREAM)))" = 9b56348cc6
+	dh_auto_configure --builddirectory=$(builddir) -- \
+		-DCMAKE_BUILD_TYPE=Release -DBUILD_TEST=OFF -DMPI_ENC_TEST=ON \
+		-DMPP_SOC=RK3588 -DMPP_PROJECT_NAME=rk3588_vepu580_mpp -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+		'-DCMAKE_INSTALL_RPATH=$$ORIGIN'
+
+override_dh_auto_build:
+	dh_auto_build --builddirectory=$(builddir) -- mpi_enc_test
+
+override_dh_auto_install:
+	install -D -m 0755 $(builddir)/test/mpi_enc_test $(dest)$(private_dir)/mpi_enc_test
+	install -D -m 0644 $(builddir)/mpp/$(soname) $(dest)$(private_dir)/$(soname)
+	install -d $(dest)/usr/bin
+	sed 's|@PRIVATE_DIR@|$(private_dir)|g' debian/rk3588-vepu580-enc-test.in > $(dest)/usr/bin/rk3588-vepu580-enc-test
+	chmod 0755 $(dest)/usr/bin/rk3588-vepu580-enc-test
+
+override_dh_auto_test:
+	:
+
+override_dh_makeshlibs:
+	# The library has one consumer in this package.
+	:
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l$(dest)$(private_dir) -- -x$(package)

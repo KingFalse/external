@@ -1,0 +1,9 @@
+ACTION!="add|change", GOTO="rk3588_vepu580_end"
+SUBSYSTEM=="mpp_class", KERNEL=="mpp_service", DRIVERS=="rkvenc", GOTO="rk3588_vepu580_access"
+SUBSYSTEM!="dma_heap", GOTO="rk3588_vepu580_end"
+KERNEL!="default_cma_region|system", GOTO="rk3588_vepu580_end"
+
+LABEL="rk3588_vepu580_access"
+IMPORT{db}="RK3588_VEPU580_BASE"
+IMPORT{program}="/usr/lib/udev/rk3588-vepu580-udev-check $devnode $env{RK3588_VEPU580_BASE}", GROUP="$env{.RK3588_VEPU580_GROUP}", MODE="$env{.RK3588_VEPU580_MODE}"
+LABEL="rk3588_vepu580_end"
